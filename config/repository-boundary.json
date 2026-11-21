@@ -257,6 +257,7 @@
       "apps/web/react-router.config.ts",
       "pnpm-lock.yaml",
       "apps/web/wrangler.jsonc",
+      "apps/web/wrangler.manome.jsonc",
       "apps/web/wrangler.alerts.jsonc",
       "apps/web/wrangler.og-image.jsonc",
       "apps/web/wrangler.sandbox.jsonc"

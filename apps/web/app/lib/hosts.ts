@@ -1,7 +1,9 @@
-export const APEX_HOST = 'artifactshare.com'
-export const WWW_HOST = 'www.artifactshare.com'
-export const LINK_HOST = 'artifactshare.link'
-export const SANDBOX_HOST = 'artifactshareusercontent.com'
+// Manome's production topology. Keep untrusted artifact execution on a
+// separate site from the authenticated application origin.
+export const APEX_HOST = 'share.manome-dev.com'
+export const WWW_HOST = 'share.manome-dev.com'
+export const LINK_HOST = 'share-link.manome-dev.com'
+export const SANDBOX_HOST = 'share-usercontent.manome-dev.com'
 export const SANDBOX_DEV_SUFFIX = '.usercontent.localhost'
 export const DELIVERY_UNAVAILABLE_PATH =
   '/.well-known/artifactshare-delivery-unavailable'

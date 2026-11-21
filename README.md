@@ -1,5 +1,9 @@
 # Artifact Share
 
+> **Manome internal deployment:** this private repository is for Manome's own
+> business use only. It must not be offered as a competing hosted, managed,
+> SaaS, or cloud service. Keep the LICENSE and upstream notices intact.
+
 Artifact Share shares HTML, Markdown, folders, and static sites at stable URLs. It supports private, workspace, project, explicit-viewer, and link-based access for work created by people, AI agents, and automation.
 
 **Service:** https://artifactshare.com
