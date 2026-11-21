@@ -20,7 +20,6 @@ import { betterAuth, type BetterAuthPlugin } from 'better-auth'
 import type { MicrosoftEntraIDProfile } from 'better-auth/social-providers'
 import {
   deviceAuthorization,
-  emailOTP,
   jwt,
   lastLoginMethod,
 } from 'better-auth/plugins'
@@ -48,6 +47,7 @@ import {
 } from '~/lib/d1-compatibility.server'
 import type { SessionUser } from '~/lib/user'
 import { isReservedBotEmailDomain } from '~/lib/bot-account'
+import { isManomeAllowedEmail } from '~/lib/manome-access'
 import {
   isPublicEmailDomain,
   normalizeEmailDomain,
@@ -213,25 +213,6 @@ function buildAuth() {
         // construction. An empty object is a no-op for mergeSchema.
         schema: {},
       }),
-      // Passwordless email sign-in for recipients whose tenant blocks both
-      // Google and Microsoft SSO. A one-time code (not a magic link) so the
-      // login survives corporate email link-scanners pre-fetching URLs and
-      // works when the code is read on a different device than the browser.
-      // First sign-in auto-creates the user (disableSignUp left false), which
-      // runs databaseHooks.user.create.before → a personal workspace; access
-      // is then granted by email-matched shares.
-      emailOTP({
-        otpLength: 6,
-        // Corporate mail can be delayed; give the round-trip 10 minutes.
-        expiresIn: 600,
-        allowedAttempts: 5,
-        sendVerificationOTP: async ({ email, otp }) => {
-          // Defense in depth: the reserved bot domain is unreachable and bot
-          // users never sign in, so refuse before sending anything.
-          await assertBotSignInAllowedForEmail(db, email)
-          await sendOtpEmail(email, otp)
-        },
-      }),
       // Record the method used on each sign-in in a 30-day cookie
       // (better-auth.last_used_login_method), so the sign-in screen can show a
       // "last used" hint. The default resolver maps OAuth callbacks to the
@@ -393,6 +374,10 @@ function buildAuth() {
               db,
               (session as { userId?: unknown }).userId,
             )
+            await assertManomeAllowedUserId(
+              db,
+              (session as { userId?: unknown }).userId,
+            )
             return isCliDeviceTokenDatabaseHookContext(context)
               ? {
                   data: {
@@ -418,6 +403,7 @@ function buildAuth() {
             if (u.kind === 'bot' || isReservedBotEmailDomain(u.email)) {
               throw botSignInRejectedError()
             }
+            assertManomeAllowedEmail(u.email)
             const authRoute = authRouteFromDatabaseHookContext(context)
             const creation = workspaceCreationPolicyForAuthRoute(authRoute)
             const emailVerified = u.emailVerified === true
@@ -2192,6 +2178,31 @@ export async function assertBotSignInAllowedForEmail(
     .where(sql<boolean>`lower(email) = ${email.toLowerCase()}`)
     .executeTakeFirst()
   if (row?.kind === 'bot') throw botSignInRejectedError()
+}
+
+function manomeSignInRejectedError(): APIError {
+  return new APIError('FORBIDDEN', {
+    message: 'This account is not permitted to use this service.',
+  })
+}
+
+function assertManomeAllowedEmail(email: string): void {
+  if (!isManomeAllowedEmail(email)) throw manomeSignInRejectedError()
+}
+
+async function assertManomeAllowedUserId(
+  db: Kysely<DB>,
+  userId: unknown,
+): Promise<void> {
+  if (typeof userId !== 'string') throw manomeSignInRejectedError()
+  const user = await db
+    .selectFrom('users')
+    .select('email')
+    .where('id', '=', userId)
+    .executeTakeFirst()
+  if (!user || !isManomeAllowedEmail(user.email)) {
+    throw manomeSignInRejectedError()
+  }
 }
 
 /** Throws when the user id resolves to a bot user. */
